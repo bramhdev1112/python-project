@@ -267,8 +267,11 @@ def login():
     session.update(user_id=user['id'],role=user['role'])
     return jsonify(user={'id':user['id'],'name':user['name'],'email':user['email'],'role':user['role']})
 
+#logout sayali api
 @app.post('/api/logout')
-def logout(): session.clear(); return jsonify(message='Logged out')
+def logout():
+    session.clear()
+    return jsonify(message='Logged out')
 
 @app.get('/api/me')
 @require_login
