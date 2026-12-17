@@ -132,6 +132,7 @@ def unexpected(exc):
 @app.get('/')
 def home(): return render_template('index.html')
 
+# Commit changes by Rutik Jadhav
 @app.post('/api/register')
 def register():
     """
@@ -434,6 +435,7 @@ def create_incident():
     db=get_db();cur=db.execute('INSERT INTO incidents(title,application,description,priority,created_by) VALUES(?,?,?,?,?) RETURNING id',(title,application,description,priority,session['user_id']));db.commit()
     return jsonify(id=cur.fetchone()['id'],message='Incident created'),201
 
+#git commit by Rutik Jadhav
 @app.patch('/api/incidents/<int:ticket_id>')
 @require_login
 def update_incident(ticket_id):
