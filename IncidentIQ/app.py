@@ -306,6 +306,7 @@ def change_password():
 @require_login
 def engineers():
     return jsonify(engineers=[dict(x) for x in get_db().execute("SELECT id,name,email FROM users WHERE role='engineer' ORDER BY name")])
+#rajani
 
 
 @app.get('/api/incidents')
