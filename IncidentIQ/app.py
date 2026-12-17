@@ -215,7 +215,7 @@ def register():
     )
     db.commit()
     return jsonify(id=cursor.fetchone()['id'], message='Account created'), 201
-
+#pranjali api
 @app.post('/api/login')
 def login():
     """
