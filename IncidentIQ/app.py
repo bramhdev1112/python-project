@@ -281,15 +281,26 @@ def me():
     row=get_db().execute('SELECT id,name,email,role FROM users WHERE id=?',(session['user_id'],)).fetchone()
     if not row: session.clear(); return response_error('Account not found',401)
     return jsonify(user=dict(row))
-
+# sayyed
 @app.patch('/api/me')
 @require_login
 def update_profile():
-    data=body(); name=str(data.get('name','')).strip()
-    if not 2<=len(name)<=80: raise ValueError('Name must be 2 to 80 characters')
-    db=get_db(); db.execute('UPDATE users SET name=? WHERE id=?',(name,session['user_id']));db.commit()
-    return jsonify(message='Profile updated')
+    data = body()
+    name = str(data.get('name', '')).strip()
 
+    if not 2 <= len(name) <= 80:
+        raise ValueError('Name must be 2 to 80 characters')
+
+    db = get_db()
+
+    db.execute(
+        'UPDATE users SET name = ? WHERE id = ?',
+        (name, session['user_id'])
+    )
+
+    db.commit()
+
+    return jsonify(message='Profile updated')
 @app.post('/api/me/password')
 @require_login
 def change_password():
