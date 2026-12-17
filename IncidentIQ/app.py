@@ -296,10 +296,12 @@ def change_password():
     db.execute('UPDATE users SET password=? WHERE id=?',(generate_password_hash(new),session['user_id']));db.commit()
     return jsonify(message='Password changed')
 
+# jignesh
 @app.get('/api/engineers')
 @require_login
 def engineers():
     return jsonify(engineers=[dict(x) for x in get_db().execute("SELECT id,name,email FROM users WHERE role='engineer' ORDER BY name")])
+
 
 @app.get('/api/incidents')
 @require_login
