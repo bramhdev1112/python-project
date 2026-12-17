@@ -267,6 +267,8 @@ def login():
     session.update(user_id=user['id'],role=user['role'])
     return jsonify(user={'id':user['id'],'name':user['name'],'email':user['email'],'role':user['role']})
 
+@app.post('/api/logout')
+def logout(): session.clear(); return jsonify(message='Logged out')
 #logout sayali api
 @app.post('/api/logout')
 def logout():
@@ -463,6 +465,47 @@ def update_incident(ticket_id):
     db.execute('UPDATE incidents SET '+','.join(updates)+' WHERE id=?',params+[ticket_id]);db.commit()
     return jsonify(message='Incident updated')
 
+
+
+# payal dashboard api
+
+
+@app.get('/api/dashboard')
+@require_login
+def dashboard():
+    db = get_db()
+
+    rows = db.execute(
+        'SELECT status, priority, COUNT(*) n '
+        'FROM incidents '
+        'GROUP BY status, priority'
+    ).fetchall()
+
+    statuses = {
+        s: 0 for s in ('Open', 'In Progress', 'Resolved', 'Closed')
+    }
+
+    priorities = {
+        p: 0 for p in ('P1', 'P2', 'P3')
+    }
+
+    unresolved = {
+        p: 0 for p in priorities
+    }
+
+    for r in rows:
+        statuses[r['status']] += r['n']
+        priorities[r['priority']] += r['n']
+
+        if r['status'] not in ('Resolved', 'Closed'):
+            unresolved[r['priority']] += r['n']
+
+    return jsonify(
+        total=sum(statuses.values()),
+        statuses=statuses,
+        priorities=priorities,
+        unresolved=unresolved
+    )
 @app.get('/api/dashboard')
 @require_login
 def dashboard():
