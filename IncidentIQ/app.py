@@ -269,6 +269,11 @@ def login():
 
 @app.post('/api/logout')
 def logout(): session.clear(); return jsonify(message='Logged out')
+#logout sayali api
+@app.post('/api/logout')
+def logout():
+    session.clear()
+    return jsonify(message='Logged out')
 
 @app.get('/api/me')
 @require_login
@@ -296,11 +301,14 @@ def change_password():
     db.execute('UPDATE users SET password=? WHERE id=?',(generate_password_hash(new),session['user_id']));db.commit()
     return jsonify(message='Password changed')
 
+# jignesh
 @app.get('/api/engineers')
 @require_login
 def engineers():
     return jsonify(engineers=[dict(x) for x in get_db().execute("SELECT id,name,email FROM users WHERE role='engineer' ORDER BY name")])
 #rajani
+
+
 @app.get('/api/incidents')
 @require_login
 def incidents():
@@ -458,6 +466,47 @@ def update_incident(ticket_id):
     db.execute('UPDATE incidents SET '+','.join(updates)+' WHERE id=?',params+[ticket_id]);db.commit()
     return jsonify(message='Incident updated')
 
+
+
+# payal dashboard api
+
+
+@app.get('/api/dashboard')
+@require_login
+def dashboard():
+    db = get_db()
+
+    rows = db.execute(
+        'SELECT status, priority, COUNT(*) n '
+        'FROM incidents '
+        'GROUP BY status, priority'
+    ).fetchall()
+
+    statuses = {
+        s: 0 for s in ('Open', 'In Progress', 'Resolved', 'Closed')
+    }
+
+    priorities = {
+        p: 0 for p in ('P1', 'P2', 'P3')
+    }
+
+    unresolved = {
+        p: 0 for p in priorities
+    }
+
+    for r in rows:
+        statuses[r['status']] += r['n']
+        priorities[r['priority']] += r['n']
+
+        if r['status'] not in ('Resolved', 'Closed'):
+            unresolved[r['priority']] += r['n']
+
+    return jsonify(
+        total=sum(statuses.values()),
+        statuses=statuses,
+        priorities=priorities,
+        unresolved=unresolved
+    )
 @app.get('/api/dashboard')
 @require_login
 def dashboard():
@@ -470,6 +519,8 @@ def dashboard():
     return jsonify(total=sum(statuses.values()),statuses=statuses,priorities=priorities,unresolved=unresolved)
 
 # ================= APPLICATION MONITORING =================
+
+#astha monitoring
 
 @app.get('/api/monitoring')
 @require_login
