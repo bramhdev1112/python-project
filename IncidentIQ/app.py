@@ -381,7 +381,7 @@ def incidents():
     count=db.execute('SELECT COUNT(*) AS n FROM incidents i'+clause,params).fetchone()['n']
     rows=db.execute('SELECT i.*,u.name AS assignee FROM incidents i LEFT JOIN users u ON u.id=i.assigned_to'+clause+' ORDER BY i.id DESC LIMIT ? OFFSET ?',params+[size,(page-1)*size]).fetchall()
     return jsonify(items=[incident_dict(x) for x in rows],total=count,page=page,size=size)
-
+#madhushmita
 @app.post('/api/incidents')
 @require_login
 def create_incident():
