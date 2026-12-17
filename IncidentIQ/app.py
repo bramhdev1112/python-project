@@ -471,6 +471,8 @@ def dashboard():
 
 # ================= APPLICATION MONITORING =================
 
+#astha monitoring
+
 @app.get('/api/monitoring')
 @require_login
 def monitoring():
