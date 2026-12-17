@@ -268,18 +268,128 @@ def login():
     return jsonify(user={'id':user['id'],'name':user['name'],'email':user['email'],'role':user['role']})
 
 @app.post('/api/logout')
-def logout(): session.clear(); return jsonify(message='Logged out')
+def logout(): 
+    """
+    User Logout
+    ---
+    tags:
+      - Authentication
+    summary: Log out the current user
+    description: >
+      Clears the current Flask session and logs out
+      the authenticated Admin or Engineer.
+      No request body is required.
+    produces:
+      - application/json
+    responses:
+      200:
+        description: Logout successful
+        schema:
+          type: object
+          properties:
+            message:
+              type: string
+              example: Logged out
+    """
+    session.clear(); return jsonify(message='Logged out')
+
+
+  # ================= VIEW USER PROFILE =================
 
 @app.get('/api/me')
 @require_login
 def me():
-    row=get_db().execute('SELECT id,name,email,role FROM users WHERE id=?',(session['user_id'],)).fetchone()
-    if not row: session.clear(); return response_error('Account not found',401)
+    """
+    Get Current User Profile
+    ---
+    tags:
+      - Profile Management
+
+    summary: Retrieve logged-in user details
+
+    description: >
+      Retrieves the current user's profile using
+      the user ID stored in the Flask session.
+      No request body is required.
+
+    produces:
+      - application/json
+
+    responses:
+      200:
+        description: User profile retrieved successfully
+        schema:
+          type: object
+          properties:
+            user:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  example: 1
+                name:
+                  type: string
+                  example: Anish
+                email:
+                  type: string
+                  example: anish@example.com
+                role:
+                  type: string
+                  example: admin
+
+      401:
+        description: User not authenticated
+    """
+
+    row = get_db().execute(
+        'SELECT id, name, email, role FROM users WHERE id=?',
+        (session['user_id'],)
+    ).fetchone()
+
+    if not row:
+        session.clear()
+        return response_error('Account not found', 401)
+
     return jsonify(user=dict(row))
 
 @app.patch('/api/me')
 @require_login
 def update_profile():
+    """
+    Update User Profile
+    ---
+    tags:
+      - Profile Management
+    summary: Update the logged-in user's name
+    description: >
+      Updates the name of the authenticated user
+      in the PostgreSQL users table.
+    consumes:
+      - application/json
+    produces:
+      - application/json
+    parameters:
+      - in: body
+        name: profile
+        required: true
+        schema:
+          type: object
+          required:
+            - name
+          properties:
+            name:
+              type: string
+              minLength: 2
+              maxLength: 80
+              example: Anish Shukla
+    responses:
+      200:
+        description: Profile updated successfully
+      400:
+        description: Invalid name
+      401:
+        description: Login required
+    """
     data=body(); name=str(data.get('name','')).strip()
     if not 2<=len(name)<=80: raise ValueError('Name must be 2 to 80 characters')
     db=get_db(); db.execute('UPDATE users SET name=? WHERE id=?',(name,session['user_id']));db.commit()
@@ -288,6 +398,49 @@ def update_profile():
 @app.post('/api/me/password')
 @require_login
 def change_password():
+    """
+    Change User Password
+    ---
+    tags:
+      - Profile Management
+    summary: Change the current user's password
+    description: >
+      Verifies the existing password and stores
+      a secure hash of the new password in PostgreSQL.
+    consumes:
+      - application/json
+    produces:
+      - application/json
+    parameters:
+      - in: body
+        name: password_details
+        required: true
+        schema:
+          type: object
+          required:
+            - old_password
+            - new_password
+          properties:
+            old_password:
+              type: string
+              format: password
+              example: OldPassword123
+            new_password:
+              type: string
+              format: password
+              minLength: 8
+              maxLength: 128
+              example: NewPassword123
+    responses:
+      200:
+        description: Password changed successfully
+      400:
+        description: Invalid new password
+      401:
+        description: Login required
+      403:
+        description: Current password incorrect
+    """
     data=body(); db=get_db()
     row=db.execute('SELECT password FROM users WHERE id=?',(session['user_id'],)).fetchone()
     if not check_password_hash(row['password'],str(data.get('old_password',''))): return response_error('Current password incorrect',403)
@@ -299,6 +452,42 @@ def change_password():
 @app.get('/api/engineers')
 @require_login
 def engineers():
+    """
+    Get All Engineers
+    ---
+    tags:
+      - Engineer Management
+    summary: Retrieve registered Engineers
+    description: >
+      Retrieves the ID, name, and email of users
+      whose role is engineer.
+      Results are sorted alphabetically by name.
+      No request body is required.
+    produces:
+      - application/json
+    responses:
+      200:
+        description: Engineer list retrieved successfully
+        schema:
+          type: object
+          properties:
+            engineers:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    example: 2
+                  name:
+                    type: string
+                    example: Rahul Sharma
+                  email:
+                    type: string
+                    example: rahul@example.com
+      401:
+        description: Login required
+    """
     return jsonify(engineers=[dict(x) for x in get_db().execute("SELECT id,name,email FROM users WHERE role='engineer' ORDER BY name")])
 
 @app.get('/api/incidents')
@@ -437,6 +626,59 @@ def create_incident():
 @app.patch('/api/incidents/<int:ticket_id>')
 @require_login
 def update_incident(ticket_id):
+    """
+    Update Incident
+    ---
+    tags:
+      - Incident Management
+    summary: Update incident status or Engineer assignment
+    description: >
+      Updates an existing incident in PostgreSQL.
+      Admins can assign Engineers.
+      Only Admins can reopen Closed incidents.
+      At least one update field must be provided.
+    consumes:
+      - application/json
+    produces:
+      - application/json
+    parameters:
+      - name: ticket_id
+        in: path
+        type: integer
+        required: true
+        description: Unique incident ID
+        example: 101
+      - in: body
+        name: incident_update
+        required: true
+        schema:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - Open
+                - In Progress
+                - Resolved
+                - Closed
+              example: In Progress
+            assigned_to:
+              type: integer
+              x-nullable: true
+              description: Engineer ID or null to unassign
+              example: 2
+    responses:
+      200:
+        description: Incident updated successfully
+      400:
+        description: Invalid status, Engineer, or empty update
+      401:
+        description: Login required
+      403:
+        description: Insufficient permissions
+      404:
+        description: Incident not found
+    """
     data=body();db=get_db();row=db.execute('SELECT * FROM incidents WHERE id=?',(ticket_id,)).fetchone()
     if not row: return response_error('Incident not found',404)
     updates=[];params=[]
@@ -461,6 +703,44 @@ def update_incident(ticket_id):
 @app.get('/api/dashboard')
 @require_login
 def dashboard():
+    """
+    Dashboard Statistics
+    ---
+    tags:
+      - Dashboard
+    summary: Retrieve incident dashboard statistics
+    description: >
+      Retrieves total incidents, counts by status,
+      counts by priority, and unresolved incident
+      counts by priority from PostgreSQL.
+      Unresolved includes Open and In Progress.
+      No request body is required.
+    produces:
+      - application/json
+    responses:
+      200:
+        description: Dashboard statistics retrieved
+        schema:
+          type: object
+          properties:
+            total:
+              type: integer
+              example: 1000
+            statuses:
+              type: object
+              additionalProperties:
+                type: integer
+            priorities:
+              type: object
+              additionalProperties:
+                type: integer
+            unresolved:
+              type: object
+              additionalProperties:
+                type: integer
+      401:
+        description: Login required
+    """
     db=get_db()
     rows=db.execute('SELECT status,priority,COUNT(*) n FROM incidents GROUP BY status,priority').fetchall()
     statuses={s:0 for s in ('Open','In Progress','Resolved','Closed')};priorities={p:0 for p in ('P1','P2','P3')};unresolved={p:0 for p in priorities}
@@ -859,7 +1139,45 @@ def chat():
 @app.get('/api/admin/users')
 @admin_only
 def get_all_users():
-
+    """
+    Get All Registered Users
+    ---
+    tags:
+      - Admin Management
+    summary: Retrieve all Admin and Engineer accounts
+    description: >
+      Retrieves user ID, name, email, and role
+      from PostgreSQL. Only Admins can access
+      this endpoint. No request body is required.
+    produces:
+      - application/json
+    responses:
+      200:
+        description: Users retrieved successfully
+        schema:
+          type: object
+          properties:
+            users:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  email:
+                    type: string
+                  role:
+                    type: string
+                    enum:
+                      - admin
+                      - engineer
+      401:
+        description: Login required
+      403:
+        description: Admin access required
+    """
     db = get_db()
 
     users = db.execute(
@@ -880,6 +1198,53 @@ def get_all_users():
 @app.patch('/api/admin/users/<int:user_id>/role')
 @admin_only
 def change_user_role(user_id):
+    """
+    Change User Role
+    ---
+    tags:
+      - Admin Management
+    summary: Promote an Engineer or change a user's role
+    description: >
+      Allows an authenticated Admin to change
+      another user's role to admin or engineer.
+      Admins cannot change their own role.
+    consumes:
+      - application/json
+    produces:
+      - application/json
+    parameters:
+      - name: user_id
+        in: path
+        type: integer
+        required: true
+        description: ID of the user whose role will change
+        example: 2
+      - in: body
+        name: role_update
+        required: true
+        schema:
+          type: object
+          required:
+            - role
+          properties:
+            role:
+              type: string
+              enum:
+                - admin
+                - engineer
+              example: admin
+    responses:
+      200:
+        description: User role updated successfully
+      400:
+        description: Invalid role
+      401:
+        description: Login required
+      403:
+        description: Admin access required or self-role change
+      404:
+        description: User not found
+    """
 
     data = body()
 
@@ -918,6 +1283,66 @@ def change_user_role(user_id):
 @app.post('/api/admin/create-admin')
 @admin_only
 def create_new_admin():
+    """
+    Create New Admin Account
+    ---
+    tags:
+      - Admin Management
+    summary: Create an additional Administrator account
+    description: >
+      Allows an authenticated Admin to create
+      another Admin account.
+      Passwords are securely hashed before storage.
+    consumes:
+      - application/json
+    produces:
+      - application/json
+    parameters:
+      - in: body
+        name: admin_details
+        required: true
+        schema:
+          type: object
+          required:
+            - name
+            - email
+            - password
+          properties:
+            name:
+              type: string
+              minLength: 2
+              maxLength: 80
+              example: New Administrator
+            email:
+              type: string
+              format: email
+              example: newadmin@example.com
+            password:
+              type: string
+              format: password
+              minLength: 8
+              maxLength: 128
+              example: SecurePassword123
+    responses:
+      201:
+        description: Admin account created successfully
+        schema:
+          type: object
+          properties:
+            id:
+              type: integer
+            message:
+              type: string
+              example: New Admin created successfully
+      400:
+        description: Invalid registration details
+      401:
+        description: Login required
+      403:
+        description: Admin access required
+      409:
+        description: Email already registered
+    """
 
     data = body()
 
